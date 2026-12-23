@@ -7,7 +7,9 @@ from django.db import models
 from django.core.paginator import Paginator
 from django.utils.crypto import get_random_string
 from django.utils import timezone
-from .models import StudyRoom, Topic, RoomParticipant, StudySession, UserProfile, Follow, RoomInvitation, RoomChatMessage
+# Update imports at top of file handled separately; ensure models imported
+from .models import StudyRoom, Topic, RoomParticipant, StudySession, UserProfile, Follow, RoomInvitation, RoomChatMessage, PersonalTodo, SharedTodo, RoomResource, RoomNote
+
 
 
 def home(request):
@@ -118,12 +120,22 @@ def room_detail(request, room_id):
         room=room, is_completed=True
     ).select_related('user')[:10]
 
+    # Get shared resources and notes
+    resources = RoomResource.objects.filter(room=room).select_related('shared_by')[:20]
+    note = None
+    try:
+        note = room.note
+    except Exception:
+        note = None
+
     context = {
         'room': room,
         'is_participant': is_participant,
         'participant': participant,
         'active_participants': active_participants,
         'recent_sessions': recent_sessions,
+        'resources': resources,
+        'room_note': note,
     }
     return render(request, 'room_detail.html', context)
 
@@ -557,3 +569,55 @@ def my_invitations(request):
         'invitations': invitations,
     }
     return render(request, 'invitations.html', context)
+
+import json as _json
+
+
+@login_required
+@require_http_methods(["POST"])
+def save_room_note(request, room_id):
+    room = get_object_or_404(StudyRoom, id=room_id)
+    participant = RoomParticipant.objects.filter(room=room, user=request.user, is_active=True).first()
+    if not participant:
+        return JsonResponse({"success": False, "error": "Not a participant"}, status=403)
+    content = request.POST.get("content", "")
+    note, _ = RoomNote.objects.get_or_create(room=room)
+    note.content = content
+    note.updated_by = request.user
+    note.save()
+    return JsonResponse({"success": True})
+
+
+@login_required
+@require_http_methods(["POST"])
+def add_room_resource(request, room_id):
+    room = get_object_or_404(StudyRoom, id=room_id)
+    participant = RoomParticipant.objects.filter(room=room, user=request.user, is_active=True).first()
+    if not participant:
+        return JsonResponse({"success": False, "error": "Not a participant"}, status=403)
+    title = request.POST.get("title", "").strip()
+    resource_type = request.POST.get("resource_type", "link")
+    if resource_type == "link":
+        url = request.POST.get("url", "").strip()
+        if not title or not url:
+            return JsonResponse({"success": False, "error": "Title and URL required"}, status=400)
+        res = RoomResource.objects.create(room=room, shared_by=request.user, resource_type="link", title=title, url=url)
+    else:
+        f = request.FILES.get("file")
+        if not f or not title:
+            return JsonResponse({"success": False, "error": "Title and file required"}, status=400)
+        if f.size > 10 * 1024 * 1024:
+            return JsonResponse({"success": False, "error": "File too large"}, status=400)
+        res = RoomResource.objects.create(room=room, shared_by=request.user, resource_type="file", title=title, file=f, file_size=f.size, mime_type=f.content_type)
+    return JsonResponse({"success": True, "id": res.id})
+
+
+@login_required
+@require_http_methods(["POST"])
+def delete_room_resource(request, room_id, resource_id):
+    room = get_object_or_404(StudyRoom, id=room_id)
+    res = get_object_or_404(RoomResource, id=resource_id, room=room)
+    if res.shared_by != request.user and room.created_by != request.user:
+        return JsonResponse({"success": False, "error": "Not allowed"}, status=403)
+    res.delete()
+    return JsonResponse({"success": True})

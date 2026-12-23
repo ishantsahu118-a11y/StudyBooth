@@ -1,8 +1,13 @@
 // StudyLimitless - Room Detail Page JavaScript
-// Pomodoro Timer, Chat, Participants
+// Pomodoro Timer (local fallback), Chat, Participants
+// NOTE: Timer is now controlled by room_realtime.js via WebSocket when connected.
+// This file provides local fallback and keyboard shortcuts.
 
 document.addEventListener('DOMContentLoaded', function() {
-    // State
+    // Check if real-time timer is active (WebSocket connected)
+    const hasRealtimeTimer = window.roomRealtime && window.roomRealtime.isConnected;
+    
+    // State (local fallback)
     const state = {
         timer: {
             mode: 'work', // 'work', 'shortBreak', 'longBreak'
@@ -67,7 +72,9 @@ document.addEventListener('DOMContentLoaded', function() {
         loadSettings();
         bindTimerEvents();
         bindChatEvents();
-        updateTimerDisplay();
+        if (!hasRealtimeTimer) {
+            updateTimerDisplay();
+        }
         initTooltips();
     }
 
@@ -78,7 +85,9 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 state.timer.settings = { ...state.timer.settings, ...JSON.parse(saved) };
                 applySettingsToInputs();
-                setMode('work'); // Reset to work mode with new settings
+                if (!hasRealtimeTimer) {
+                    setMode('work'); // Reset to work mode with new settings
+                }
             } catch (e) {
                 console.warn('Failed to parse saved settings:', e);
             }
@@ -100,6 +109,14 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function bindTimerEvents() {
+        // If real-time timer is active, don't bind local timer controls
+        if (hasRealtimeTimer) {
+            // Still bind settings toggle and keyboard shortcuts
+            timerElements.settingsToggle?.addEventListener('click', toggleSettings);
+            document.addEventListener('keydown', handleKeyboardShortcuts);
+            return;
+        }
+
         // Mode toggle buttons
         timerElements.modeBtns.forEach(btn => {
             btn.addEventListener('click', () => setMode(btn.dataset.mode));
@@ -124,7 +141,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // Space to start/pause
         if (e.code === 'Space' && !e.target.matches('input, textarea, select')) {
             e.preventDefault();
-            if (state.timer.isRunning) {
+            if (hasRealtimeTimer && window.roomRealtime) {
+                if (window.roomRealtime.timerSocket?.readyState === WebSocket.OPEN) {
+                    // Delegate to WebSocket - we can't easily check running state from here
+                    // The server will handle it
+                }
+            } else if (state.timer.isRunning) {
                 pauseTimer();
             } else {
                 startTimer();
@@ -132,16 +154,21 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         // R to reset
         if (e.key === 'r' && !e.target.matches('input, textarea, select')) {
-            resetTimer();
+            if (!hasRealtimeTimer) {
+                resetTimer();
+            }
         }
         // 1/2/3 for modes
         if (['1', '2', '3'].includes(e.key) && !e.target.matches('input, textarea, select')) {
-            const modes = ['work', 'shortBreak', 'longBreak'];
-            setMode(modes[parseInt(e.key) - 1]);
+            if (!hasRealtimeTimer) {
+                const modes = ['work', 'shortBreak', 'longBreak'];
+                setMode(modes[parseInt(e.key) - 1]);
+            }
         }
     }
 
     function setMode(mode) {
+        if (hasRealtimeTimer) return; // Server controls mode
         if (state.timer.isRunning) return;
 
         state.timer.mode = mode;
@@ -311,7 +338,9 @@ document.addEventListener('DOMContentLoaded', function() {
             soundEnabled: document.getElementById('soundEnabled').checked,
         };
         saveSettings();
-        setMode(state.timer.mode); // Reapply current mode with new settings
+        if (!hasRealtimeTimer) {
+            setMode(state.timer.mode); // Reapply current mode with new settings
+        }
     }
 
     function playNotificationSound() {

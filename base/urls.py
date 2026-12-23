@@ -8,6 +8,9 @@ urlpatterns = [
     path('room/<int:room_id>/', views.room_detail, name='Room Detail'),
     path('room/<int:room_id>/join/', views.join_room, name='Join Room'),
     path('room/<int:room_id>/leave/', views.leave_room, name='Leave Room'),
+    path('room/<int:room_id>/note/', views.save_room_note, name='Save Room Note'),
+    path('room/<int:room_id>/resource/', views.add_room_resource, name='Add Room Resource'),
+    path('room/<int:room_id>/resource/<int:resource_id>/delete/', views.delete_room_resource, name='Delete Room Resource'),
 
     # Moderator actions
     path('room/<int:room_id>/mute/<int:participant_id>/', views.mute_participant, name='Mute Participant'),

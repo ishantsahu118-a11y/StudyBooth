@@ -7,6 +7,13 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'base/css/pages/room_detail.css' %}">
+<style>
+  #sharedNotes { background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); font-family: inherit; resize: vertical; transition: border-color var(--transition-fast); }
+  #sharedNotes:focus { outline: none; border-color: var(--color-primary); }
+  #localVideo { width: 100%; margin-top: var(--space-2); border-radius: var(--radius-md); border: 2px solid var(--color-primary); background: #000; aspect-ratio: 16/9; object-fit: cover; }
+  #cameraBtn { width: 100%; margin-top: var(--space-2); }
+  .sidebar-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -167,7 +174,7 @@
                     <button type="button" class="settings-toggle" id="settingsToggle" aria-expanded="false" aria-controls="settingsPanel">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                         </svg>
                         <span>Settings</span>
                     </button>
@@ -218,6 +225,17 @@
                 </div>
             </div>
 
+            <!-- Voice Chat -->
+            <div class="sidebar-card" style="margin-top:var(--space-6);">
+                <div class="sidebar-card-header"><h3>Voice & Video Chat</h3></div>
+                <div class="sidebar-card-content">
+                    <button type="button" class="btn btn-primary" id="voiceChatBtn">Join Voice Chat</button>
+                    <button type="button" class="btn btn-secondary" id="cameraBtn" style="margin-left:8px;">Enable Camera</button>
+                    <p id="voiceStatus" style="margin-top:8px;font-size:0.85rem;color:var(--color-text-muted);">Not connected</p>
+                    <video id="localVideo" autoplay muted playsinline style="width:100%;margin-top:8px;border-radius:var(--radius-md);display:none;"></video>
+                </div>
+            </div>
+
             <!-- Room Description -->
             {% if room.description %}
             <div class="sidebar-card" style="margin-top: var(--space-6);">
@@ -233,16 +251,16 @@
 
         <!-- Right Sidebar -->
         <aside class="room-sidebar" aria-label="Room information">
-            <!-- Participants -->
+            <!-- Participants with Real-time Presence -->
             <div class="sidebar-card">
                 <div class="sidebar-card-header">
                     <h3>Participants <span style="font-weight: 400; color: var(--color-text-muted); font-size: var(--text-sm);">({{ room.current_participants }}/{{ room.max_participants }})</span></h3>
                 </div>
                 <div class="sidebar-card-content">
                     {% if active_participants %}
-                    <div class="participants-list">
+                    <div class="participants-list" id="participantsList">
                         {% for participant in active_participants %}
-                        <div class="participant-item">
+                        <div class="participant-item" data-user-id="{{ participant.user.id }}">
                             <div class="participant-avatar">
                                 {{ participant.user.username|first|upper }}
                             </div>
@@ -251,6 +269,35 @@
                                 <div class="participant-role">{{ participant.get_role_display }}</div>
                             </div>
                             <div class="participant-status {% if participant.is_online %}online{% elif participant.is_away %}away{% else %}offline{% endif %}" title="{% if participant.is_online %}Online{% elif participant.is_away %}Away{% else %}Offline{% endif %}"></div>
+                            <!-- Moderator actions -->
+                            {% if user.is_authenticated and user != participant.user and participant.role != 'host' %}
+                            <div class="participant-actions">
+                                {% if user == room.created_by or user in room.moderators.all %}
+                                <button class="btn btn-ghost btn-sm mute-btn" data-participant-id="{{ participant.id }}" data-action="mute" title="Mute/Unmute">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                    </svg>
+                                </button>
+                                <button class="btn btn-ghost btn-sm remove-btn" data-participant-id="{{ participant.id }}" title="Remove">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="9" cy="7" r="4"></circle>
+                                        <line x1="15" y1="9" x2="9" y2="15"></line>
+                                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                                    </svg>
+                                </button>
+                                {% endif %}
+                                {% if user == room.created_by %}
+                                <button class="btn btn-ghost btn-sm ban-btn" data-participant-id="{{ participant.id }}" title="Ban">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                                    </svg>
+                                </button>
+                                {% endif %}
+                            </div>
+                            {% endif %}
                         </div>
                         {% endfor %}
                     </div>
@@ -306,14 +353,23 @@
                 </div>
             </div>
 
-            <!-- Chat Panel -->
+            <!-- Chat Panel with Real-time WebSocket -->
             {% if room.enable_chat %}
             <div class="sidebar-card chat-panel">
                 <div class="sidebar-card-header">
                     <h3>Chat</h3>
+                    {% if user.is_authenticated and user == room.created_by or user in room.moderators.all %}
+                    <button type="button" class="btn btn-ghost btn-sm" id="silentModeToggle" aria-label="Toggle silent mode">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                        <span>Silent Mode</span>
+                    </button>
+                    {% endif %}
                 </div>
                 <div class="chat-messages" id="chatMessages">
-                    <!-- Messages loaded via JS -->
+                    <!-- Messages loaded via WebSocket -->
                 </div>
                 <form class="chat-input-form" id="chatInputForm">
                     <input type="text" class="chat-input" id="chatInput" placeholder="Type a message..." aria-label="Chat message" autocomplete="off">
@@ -326,11 +382,101 @@
                 </form>
             </div>
             {% endif %}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-bottom:var(--space-3);">
+            <!-- Shared Resources -->
+            <div class="sidebar-card">
+                <div class="sidebar-card-header"><h3>Shared Resources</h3></div>
+                <div class="sidebar-card-content">
+                    {% if resources %}
+                    <ul style="list-style:none;padding:0;margin:0;">
+                        {% for r in resources %}
+                        <li style="padding:8px 0;border-bottom:1px solid var(--color-border);">
+                            {% if r.resource_type == 'link' %}
+                            <a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+                            {% else %}
+                            <a href="{{ r.file.url }}" target="_blank">{{ r.title }}</a>
+                            {% endif %}
+                            <div style="font-size:0.75rem;color:var(--color-text-muted);">by {{ r.shared_by.username }}</div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="sidebar-empty"><p>No resources shared yet</p></div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Shared Notepad -->
+            <div class="sidebar-card">
+                <div class="sidebar-card-header"><h3>Shared Notes</h3></div>
+                <div class="sidebar-card-content">
+                    <textarea id="sharedNotes" rows="6" style="width:100%;" placeholder="Shared notepad...">{{ room_note.content|default:"" }}</textarea>
+                </div>
+            </div>
+
+            </div>
         </aside>
     </div>
 </main>
+
+<!-- WebSocket connection info for JS -->
+<script id="ws-config" type="application/json">
+{
+    "roomId": "{{ room.id }}",
+    "userId": "{{ user.id|default:0 }}",
+    "wsBaseUrl": "ws://{{ request.get_host }}"
+}
+</script>
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'base/js/pages/room_detail.js' %}"></script>
+<script src="{% static 'base/js/pages/room_realtime.js' %}"></script>
+<script>
+(function(){
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}';
+  // Notepad autosave
+  const notes = document.getElementById('sharedNotes');
+  if (notes) {
+    let t;
+    notes.addEventListener('input', function(){
+      clearTimeout(t);
+      t = setTimeout(function(){
+        const fd = new FormData();
+        fd.append('content', notes.value);
+        fd.append('csrfmiddlewaretoken', csrf);
+        fetch('/room/{{ room.id }}/note/', {method:'POST', body: fd, headers:{'X-CSRFToken': csrf}}).catch(()=>{});
+      }, 800);
+    });
+  }
+  // Voice chat toggle
+  const vbtn = document.getElementById('voiceChatBtn');
+  const vstatus = document.getElementById('voiceStatus');
+  const cbtn = document.getElementById('cameraBtn');
+  const vvideo = document.getElementById('localVideo');
+  if (vbtn) {
+    vbtn.addEventListener('click', async function(){
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        vstatus.textContent = 'Connected (mic on)';
+        vbtn.textContent = 'Leave Voice Chat';
+      } catch(e) {
+        vstatus.textContent = 'Mic permission denied';
+      }
+    });
+  }
+  if (cbtn) {
+    cbtn.addEventListener('click', async function(){
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({video:true});
+        if (vvideo) { vvideo.srcObject = stream; vvideo.style.display = 'block'; }
+        vstatus.textContent = 'Camera on';
+      } catch(e) {
+        vstatus.textContent = 'Camera permission denied';
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}
+

@@ -151,8 +151,8 @@ class RoomParticipant(models.Model):
     # Connection info
     has_video = models.BooleanField(default=False)
     has_audio = models.BooleanField(default=False)
-    is_muted = models.BooleanField(default=True)
-    is_camera_off = models.BooleanField(default=True)
+    is_muted = models.BooleanField(default=False)
+    is_camera_off = models.BooleanField(default=False)
 
     # Presence
     current_status = models.CharField(
@@ -328,6 +328,129 @@ class RoomInvitation(models.Model):
     def __str__(self):
         return f"Invitation to {self.room.name} for {self.invited_user.username}"
 
+
+class PersonalTodo(models.Model):
+    """Personal to-do list item for a user"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='personal_todos')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    is_completed = models.BooleanField(default=False)
+    due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username}: {self.title}"
+
+    def mark_complete(self):
+        self.is_completed = True
+        self.completed_at = timezone.now()
+        self.save(update_fields=['is_completed', 'completed_at'])
+
+    def mark_incomplete(self):
+        self.is_completed = False
+        self.completed_at = None
+        self.save(update_fields=['is_completed', 'completed_at'])
+
+
+class SharedTodo(models.Model):
+    """Shared to-do list item inside a study room"""
+    room = models.ForeignKey(StudyRoom, on_delete=models.CASCADE, related_name='shared_todos')
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_shared_todos')
+    assigned_to = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_shared_todos')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    is_completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='completed_shared_todos')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.room.name}: {self.title}"
+
+    def mark_complete(self, user):
+        self.is_completed = True
+        self.completed_at = timezone.now()
+        self.completed_by = user
+        self.save(update_fields=['is_completed', 'completed_at', 'completed_by'])
+
+class RoomNote(models.Model):
+    """Shared notepad for a study room (autosave)"""
+    room = models.OneToOneField(StudyRoom, on_delete=models.CASCADE, related_name='note')
+    content = models.TextField(blank=True)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_notes')
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Notes for {self.room.name}"
+
+
+class RoomResource(models.Model):
+    """Files or links shared inside a room"""
+    RESOURCE_TYPES = [
+        ('file', 'File'),
+        ('link', 'Link'),
+    ]
+    room = models.ForeignKey(StudyRoom, on_delete=models.CASCADE, related_name='resources')
+    shared_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='shared_resources')
+    resource_type = models.CharField(max_length=10, choices=RESOURCE_TYPES, default='file')
+    title = models.CharField(max_length=200)
+    url = models.URLField(blank=True, help_text="External link URL")
+    file = models.FileField(upload_to='room_resources/', blank=True, null=True)
+    file_size = models.PositiveIntegerField(default=0, help_text="Size in bytes")
+    mime_type = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+class UserReport(models.Model):
+    """User reports for moderation"""
+    REPORT_TYPES = [
+        ('user', 'User'),
+        ('message', 'Chat Message'),
+        ('room', 'Room'),
+    ]
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('reviewed', 'Reviewed'),
+        ('resolved', 'Resolved'),
+        ('dismissed', 'Dismissed'),
+    ]
+    reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name='filed_reports')
+    reported_user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='received_reports')
+    reported_message = models.ForeignKey('RoomChatMessage', on_delete=models.SET_NULL, null=True, blank=True, related_name='reports')
+    reported_room = models.ForeignKey(StudyRoom, on_delete=models.SET_NULL, null=True, blank=True, related_name='reports')
+    report_type = models.CharField(max_length=20, choices=REPORT_TYPES)
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_reports')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+class BlockedUser(models.Model):
+    """Blocked users"""
+    blocker = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocked_users')
+    blocked = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocked_by')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['blocker', 'blocked']
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.blocker.username} blocked {self.blocked.username}"
+    """Chat messages in study rooms"""
 
 class RoomChatMessage(models.Model):
     """Chat messages in study rooms"""

@@ -664,8 +664,7 @@ class RoomTimerConsumer(AsyncWebsocketConsumer):
         ).first()
         return participant and participant.role in ['host', 'moderator']
 
-    @database_sync_to_async
-    def get_timer_state(self):
+    async def get_timer_state(self):
         """Get current timer state for room"""
         room_key = f'room_{self.room_id}'
         timer = self.room_timers.get(room_key)
