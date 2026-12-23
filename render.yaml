@@ -19,10 +19,11 @@
       - key: DEBUG
         value: "False"
 
+  - type: redis
+    name: studylimitless-redis
+    ipAllowList: []
+
 databases:
   - name: studylimitless-db
     databaseName: studylimitless
     user: study
-
-redis:
-  - name: studylimitless-redis
