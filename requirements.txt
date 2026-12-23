@@ -3,7 +3,7 @@ Django==6.1.3
 
 # Database
 dj-database-url==2.2.0
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.10
 
 # Environment Configuration
 django-environ==0.11.2
